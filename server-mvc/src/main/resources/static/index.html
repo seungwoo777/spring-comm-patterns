@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Spring Comm Patterns</title>
+    <link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+<h1>Spring Comm Patterns</h1>
+<p class="desc">같은 Job(진행률 0→100%)을 여러 통신 패턴</p>
+
+<div class="panel">
+    <ul>
+        <li><a href="/short-polling.html">Short Polling</a></li>
+    </ul>
+</div>
+
+<div class="panel">
+    <b>관찰용 엔드포인트</b>
+    <ul>
+        <li><a href="/api/jobs" target="_blank">/api/jobs</a> - 전체 작업 목록</li>
+        <li><a href="/actuator/metrics/tomcat.threads.busy" target="_blank">tomcat.threads.busy</a> - 사용 중인 Tomcat 스레드</li>
+        <li><a href="/actuator/metrics/tomcat.threads.current" target="_blank">tomcat.threads.current</a> - 생성된 Tomcat 스레드</li>
+    </ul>
+</div>
+</body>
+</html>

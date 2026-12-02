@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Short Polling</title>
+    <link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+<a href="/">← 목록</a>
+<h1>Short Polling</h1>
+<p class="desc">일정 간격으로 GET을 반복한다. 상태가 바뀌지 않아도 요청은 계속 나간다.</p>
+
+<div class="panel">
+    <div class="row">
+        <label>작업시간(초) <input id="duration" type="number" value="10"></label>
+        <label>실패 지점(%) <input id="failAt" type="number" value="-1"></label>
+        <label>폴링 간격(ms) <input id="interval" type="number" value="500"></label>
+        <button onclick="start()">시작</button>
+        <button class="secondary" onclick="stop()">폴링 중지</button>
+        <button class="secondary" onclick="cancelJob(currentId)">작업 취소</button>
+    </div>
+
+    <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+    <div class="stats">
+        <span>Job: <b id="jobId">-</b></span>
+        <span>상태: <b id="status">-</b></span>
+        <span>요청 수: <b id="requests">0</b></span>
+        <span>변화 없던 응답: <b id="wasted">0</b></span>
+    </div>
+</div>
+
+<pre id="log"></pre>
+
+<script src="/js/common.js"></script>
+<script>
+    let currentId = null;
+    let timer = null;
+    let requests = 0;
+    let wasted = 0;
+    let lastVersion = -1;
+
+    async function start() {
+        stop();
+        clearLog();
+        requests = 0; wasted = 0; lastVersion = -1;
+        setStat('requests', 0); setStat('wasted', 0);
+
+        const job = await createJob(
+            document.getElementById('duration').value,
+            document.getElementById('failAt').value);
+        currentId = job.id;
+        lastVersion = job.version;
+        render(job);
+        log(`job 생성 ${job.id}`);
+
+        const interval = Number(document.getElementById('interval').value);
+        timer = setInterval(() => poll(job.id), interval);
+    }
+
+    async function poll(id) {
+        const res = await fetch(`/api/polling/short/jobs/${id}`);
+        setStat('requests', ++requests);
+        if (!res.ok) {
+            log(`#${requests} error ${res.status}`);
+            stop();
+            return;
+        }
+        const s = await res.json();
+
+        if (s.version === lastVersion) {
+            setStat('wasted', ++wasted);
+            log(`#${requests} 변화 없음 (v${s.version})`);
+        } else {
+            log(`#${requests} ${s.status} ${s.progress}% (v${s.version})`);
+            lastVersion = s.version;
+        }
+        render(s);
+
+        if (isTerminal(s)) {
+            stop();
+            log(`종료: ${s.status} / 총 ${requests}회 중 ${wasted}회는 헛요청`);
+        }
+    }
+
+    function stop() {
+        if (timer) clearInterval(timer);
+        timer = null;
+    }
+</script>
+</body>
+</html>
