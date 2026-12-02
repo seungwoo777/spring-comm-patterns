@@ -1,0 +1,25 @@
+server:
+  port: 8080
+  tomcat:
+    mbeanregistry:
+      enabled: true
+
+spring:
+  application:
+    name: server-mvc
+  mvc:
+    async:
+      request-timeout: 60s
+  threads:
+    virtual:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,threaddump
+
+logging:
+  level:
+    com.patterns: DEBUG

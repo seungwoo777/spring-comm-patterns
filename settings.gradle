@@ -1,0 +1,3 @@
+rootProject.name = 'spring-comm-patterns'
+
+include 'common', 'server-mvc', 'external-receiver'
