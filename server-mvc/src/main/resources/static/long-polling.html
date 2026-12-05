@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Long Polling</title>
+    <link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+<a href="/">← 목록</a>
+<h1>Long Polling</h1>
+<p class="desc">서버가 새 상태(version &gt; since)가 생길 때까지 응답을 보류 타임아웃이면 204 → 즉시 재요청.</p>
+
+<div class="panel">
+    <div class="row">
+        <label>작업시간(초) <input id="duration" type="number" value="10"></label>
+        <label>실패 지점(%) <input id="failAt" type="number" value="-1"></label>
+        <label>타임아웃(초) <input id="timeout" type="number" value="30"></label>
+        <label>방식
+            <select id="mode" style="width:130px">
+                <option value="deferred">DeferredResult</option>
+                <option value="blocking">Blocking</option>
+            </select>
+        </label>
+        <button onclick="start()">시작</button>
+        <button class="secondary" onclick="stop()">폴링 중지</button>
+        <button class="secondary" onclick="cancelJob(currentId)">작업 취소</button>
+    </div>
+
+    <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+    <div class="stats">
+        <span>Job: <b id="jobId">-</b></span>
+        <span>상태: <b id="status">-</b></span>
+        <span>요청 수: <b id="requests">0</b></span>
+        <span>타임아웃: <b id="timeouts">0</b></span>
+    </div>
+</div>
+
+<pre id="log"></pre>
+
+<script src="/js/common.js"></script>
+<script>
+    let currentId = null;
+    let controller = null;
+    let requests = 0;
+    let timeouts = 0;
+
+    async function start() {
+        stop();
+        clearLog();
+        requests = 0; timeouts = 0;
+        setStat('requests', 0); setStat('timeouts', 0);
+
+        const job = await createJob(
+            document.getElementById('duration').value,
+            document.getElementById('failAt').value);
+        currentId = job.id;
+        render(job);
+        log(`job 생성 ${job.id}`);
+
+        controller = new AbortController();
+        loop(job, controller.signal);
+    }
+
+    async function loop(job, signal) {
+        const mode = document.getElementById('mode').value;
+        const timeoutSec = document.getElementById('timeout').value;
+        const base = mode === 'blocking'
+            ? `/api/polling/long/jobs/${job.id}/blocking`
+            : `/api/polling/long/jobs/${job.id}`;
+        let since = job.version;
+
+        while (!signal.aborted) {
+            const t0 = performance.now();
+            let res;
+            try {
+                res = await fetch(`${base}?since=${since}&timeoutSec=${timeoutSec}`, { signal });
+            } catch (e) {
+                log('폴링 중단');
+                return;
+            }
+            const waited = Math.round(performance.now() - t0);
+            setStat('requests', ++requests);
+
+            if (res.status === 204) {
+                setStat('timeouts', ++timeouts);
+                log(`#${requests} ${waited}ms 대기 후 타임아웃 → 재요청`);
+                continue;
+            }
+            if (!res.ok) {
+                log(`#${requests} error ${res.status}`);
+                return;
+            }
+
+            const s = await res.json();
+            since = s.version;
+            render(s);
+            log(`#${requests} ${waited}ms 대기 → ${s.status} ${s.progress}% (v${s.version})`);
+
+            if (isTerminal(s)) {
+                log(`종료: ${s.status} / 총 ${requests}회 요청`);
+                return;
+            }
+        }
+    }
+
+    function stop() {
+        if (controller) controller.abort();
+        controller = null;
+    }
+</script>
+</body>
+</html>
